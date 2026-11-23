@@ -20,7 +20,7 @@ import validation.UserValidator;
 import validation.Validator;
 
 /**
- * Application entry point for Laboratory 5.
+ * Application entry point for Laboratory 6.
  */
 public class Main {
 
@@ -28,7 +28,7 @@ public class Main {
     }
 
     /**
-     * Creates repositories and services and starts the UI.
+     * Creates repositories and services and starts the application.
      *
      * @param args unused command-line arguments
      */
@@ -39,7 +39,8 @@ public class Main {
                     new RepositoryFactory();
 
             boolean databaseMode =
-                    factory.getType() == RepositoryType.DATABASE;
+                    factory.getType()
+                            == RepositoryType.DATABASE;
 
             Validator<User> userValidator =
                     new UserValidator(databaseMode)
@@ -94,17 +95,20 @@ public class Main {
                     userService,
                     friendshipService,
                     communityService,
-                    databaseMode
+                    databaseMode,
+                    factory.getPageSize()
             );
 
             ui.run();
 
         } catch (RepositoryException e) {
+
             System.err.println(
                     "Startup error: " + e.getMessage()
             );
 
         } catch (IllegalArgumentException e) {
+
             System.err.println(
                     "Invalid configuration: " + e.getMessage()
             );

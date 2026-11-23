@@ -1,11 +1,20 @@
 package service;
 
 import criteria.CriteriiUtilizator;
+
 import domain.Friendship;
 import domain.Tuple;
 import domain.User;
+
 import exceptions.ServiceException;
+
+import repository.PagingRepository;
 import repository.Repository;
+import repository.db.PrietenieDbRepository;
+
+import util.paging.Page;
+import util.paging.Pageable;
+
 import validation.Validator;
 
 import java.time.LocalDate;
@@ -16,7 +25,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Provides user operations using repository abstractions.
+ * Provides application operations for users.
  */
 public class UserService {
 
@@ -45,9 +54,9 @@ public class UserService {
     }
 
     /**
-     * Adds a user with the original fields.
+     * Adds a user using the original profile fields.
      *
-     * @param id user ID
+     * @param id user identifier
      * @param firstName first name
      * @param lastName last name
      * @return saved user
@@ -58,21 +67,25 @@ public class UserService {
             String lastName) {
 
         return addUser(
-                id, firstName, lastName,
-                "", "", null
+                id,
+                firstName,
+                lastName,
+                "",
+                "",
+                null
         );
     }
 
     /**
      * Adds a user with extended profile information.
      *
-     * @param id ID or null for a database-generated ID
+     * @param id ID or null for database-generated IDs
      * @param firstName first name
      * @param lastName last name
-     * @param city city of residence
-     * @param email email address
+     * @param city city
+     * @param email email
      * @param birthDate birth date
-     * @return saved user with its identifier
+     * @return saved user including its ID
      */
     public User addUser(
             Long id,
@@ -100,7 +113,7 @@ public class UserService {
     /**
      * Removes a user and their friendships.
      *
-     * @param id user ID
+     * @param id user identifier
      * @throws ServiceException if user does not exist
      */
     public void removeUser(Long id) {
@@ -115,7 +128,8 @@ public class UserService {
                 .orElseThrow(() ->
                         new ServiceException(
                                 "User does not exist."
-                        ));
+                        )
+                );
 
         List<Friendship> friendshipsToDelete =
                 friendshipRepository.findAll().stream()
@@ -135,7 +149,8 @@ public class UserService {
 
             userRepository.findOne(otherId)
                     .ifPresent(user ->
-                            user.removeFriend(id));
+                            user.removeFriend(id)
+                    );
         });
 
         userRepository.delete(id);
@@ -154,9 +169,10 @@ public class UserService {
      * Finds users matching a predicate.
      *
      * @param criterion search predicate
-     * @return sorted matching users
+     * @return matching users sorted by name
      */
-    public List<User> findUsers(Predicate<User> criterion) {
+    public List<User> findUsers(
+            Predicate<User> criterion) {
 
         return userRepository.findAll(criterion).stream()
                 .sorted(
@@ -172,14 +188,17 @@ public class UserService {
      * @return users without friends
      */
     public List<User> getUsersWithoutFriends() {
-        return findUsers(CriteriiUtilizator::faraPrieteni);
+        return findUsers(
+                CriteriiUtilizator::faraPrieteni
+        );
     }
 
     /**
-     * Returns friends of a given user.
+     * Returns the friends of a user.
      *
-     * @param id user ID
+     * @param id user identifier
      * @return sorted friend list
+     * @throws ServiceException if user does not exist
      */
     public List<User> getFriendsOfUser(Long id) {
 
@@ -193,7 +212,8 @@ public class UserService {
                 .orElseThrow(() ->
                         new ServiceException(
                                 "User does not exist."
-                        ));
+                        )
+                );
 
         return user.getFriends().stream()
                 .map(userRepository::findOne)
@@ -205,6 +225,71 @@ public class UserService {
                                 .thenComparing(User::getFirstName)
                 )
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Retrieves one page of users from the database.
+     *
+     * @param pageable page request
+     * @return page of users
+     * @throws IllegalArgumentException if pageable is null
+     * @throws IllegalStateException if database mode is unavailable
+     */
+    public Page<User> getUsersOnPage(Pageable pageable) {
+
+        if (pageable == null) {
+            throw new IllegalArgumentException(
+                    "Pageable must not be null."
+            );
+        }
+
+        if (!(userRepository instanceof PagingRepository)) {
+            throw new IllegalStateException(
+                    "Pagination is available only for DATABASE."
+            );
+        }
+
+        @SuppressWarnings("unchecked")
+        PagingRepository<Long, User> pagingRepository =
+                (PagingRepository<Long, User>) userRepository;
+
+        return pagingRepository.findAllOnPage(pageable);
+    }
+
+    /**
+     * Retrieves a page of friends of one user.
+     *
+     * @param userId user identifier
+     * @param pageable page request
+     * @return page of friends
+     * @throws IllegalArgumentException if an argument is null
+     * @throws IllegalStateException if database mode is unavailable
+     */
+    public Page<User> getFriendsOnPage(
+            Long userId,
+            Pageable pageable) {
+
+        if (userId == null || pageable == null) {
+            throw new IllegalArgumentException(
+                    "User ID and Pageable must not be null."
+            );
+        }
+
+        if (!(friendshipRepository
+                instanceof PrietenieDbRepository)) {
+
+            throw new IllegalStateException(
+                    "Friend pagination is available only for DATABASE."
+            );
+        }
+
+        PrietenieDbRepository dbRepository =
+                (PrietenieDbRepository) friendshipRepository;
+
+        return dbRepository.findFriendsOnPage(
+                userId,
+                pageable
+        );
     }
 }
 

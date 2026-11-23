@@ -57,9 +57,7 @@ Resursele `Connection`, `PreparedStatement` și `ResultSet` sunt gestionate folo
 ## 5. ID generat automat
 
 În modul DATABASE, ID-ul utilizatorului este generat automat de PostgreSQL prin `GENERATED ALWAYS AS IDENTITY`.
-
 La salvarea unui utilizator, aplicația execută INSERT și obține ID-ul generat folosind `getGeneratedKeys()`.
-
 ID-ul primit este atribuit obiectului `User` și afișat în consolă.
 
 În modurile FILE și MEMORY se păstrează introducerea manuală a ID-ului.
