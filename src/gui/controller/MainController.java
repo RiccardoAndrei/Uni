@@ -194,6 +194,10 @@ public class MainController implements Observer {
                     friendsPageNumber = 0;
                     refreshFriendsAndRequests();
                 });
+
+        userTable.setColumnResizePolicy(
+                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+        );
     }
 
     /**
