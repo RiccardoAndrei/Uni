@@ -150,7 +150,7 @@ public class StartApplication extends Application {
 
             scene.getStylesheets().add(css);
 
-            stage.setTitle("Rețea de socializare – Lab 7");
+            stage.setTitle("Rețea de socializare");
             stage.setScene(scene);
             stage.setMinWidth(950);
             stage.setMinHeight(650);
