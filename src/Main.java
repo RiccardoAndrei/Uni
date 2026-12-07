@@ -23,7 +23,7 @@ import validation.Validator;
  * Application entry point.
  */
 
-public class    Main {
+public class  Main {
 
     private Main() {
     }
