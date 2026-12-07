@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="gui.controller.MainController"
+            prefWidth="1150" prefHeight="780"
+            styleClass="app-root">
+
+    <top>
+        <VBox spacing="6" styleClass="header">
+            <Label text="Rețea de socializare"
+                   styleClass="header-title"/>
+            <Label fx:id="currentUserLabel"
+                   text="Selectează un utilizator din tabel."/>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="12">
+            <padding>
+                <Insets top="14" right="18"
+                        bottom="14" left="18"/>
+            </padding>
+
+            <Label text="Utilizatori" styleClass="section-title"/>
+
+            <TableView fx:id="userTable"
+                       prefHeight="245"
+                       VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="userIdColumn"
+                                 text="ID" prefWidth="65"/>
+                    <TableColumn fx:id="firstNameColumn"
+                                 text="Prenume" prefWidth="125"/>
+                    <TableColumn fx:id="lastNameColumn"
+                                 text="Nume" prefWidth="125"/>
+                    <TableColumn fx:id="cityColumn"
+                                 text="Oraș" prefWidth="155"/>
+                    <TableColumn fx:id="emailColumn"
+                                 text="Email" prefWidth="260"/>
+                    <TableColumn fx:id="birthDateColumn"
+                                 text="Data nașterii" prefWidth="150"/>
+                </columns>
+            </TableView>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Button text="Adaugă"
+                        onAction="#onAddUser"/>
+                <Button fx:id="editUserButton"
+                        text="Modifică"
+                        onAction="#onEditUser"/>
+                <Button fx:id="deleteUserButton"
+                        text="Șterge"
+                        onAction="#onDeleteUser"/>
+                <Button fx:id="sendRequestButton"
+                        text="Trimite cerere de prietenie"
+                        onAction="#onSendRequest"/>
+
+                <Region HBox.hgrow="ALWAYS"/>
+
+                <Button fx:id="previousUsersButton"
+                        text="Anterior"
+                        onAction="#onPreviousUsers"/>
+                <Label fx:id="usersPageLabel"
+                       text="Pagina 1 din 1"/>
+                <Button fx:id="nextUsersButton"
+                        text="Următor"
+                        onAction="#onNextUsers"/>
+            </HBox>
+
+            <Separator/>
+
+            <SplitPane dividerPositions="0.49"
+                       VBox.vgrow="ALWAYS">
+                <items>
+                    <VBox spacing="10">
+                        <Label text="Prietenii utilizatorului selectat"
+                               styleClass="section-title"/>
+
+                        <TableView fx:id="friendsTable"
+                                   VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="friendIdColumn"
+                                             text="ID" prefWidth="70"/>
+                                <TableColumn fx:id="friendFirstNameColumn"
+                                             text="Prenume" prefWidth="150"/>
+                                <TableColumn fx:id="friendLastNameColumn"
+                                             text="Nume" prefWidth="150"/>
+                            </columns>
+                        </TableView>
+
+                        <HBox spacing="10" alignment="CENTER">
+                            <Button fx:id="previousFriendsButton"
+                                    text="Anterior"
+                                    onAction="#onPreviousFriends"/>
+                            <Label fx:id="friendsPageLabel"
+                                   text="Pagina 0 din 0"/>
+                            <Button fx:id="nextFriendsButton"
+                                    text="Următor"
+                                    onAction="#onNextFriends"/>
+                        </HBox>
+                    </VBox>
+
+                    <VBox spacing="10">
+                        <Label text="Cereri de prietenie primite"
+                               styleClass="section-title"/>
+
+                        <TableView fx:id="requestsTable"
+                                   VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="requestIdColumn"
+                                             text="ID cerere"
+                                             prefWidth="75"/>
+                                <TableColumn fx:id="requestFromColumn"
+                                             text="De la ID"
+                                             prefWidth="75"/>
+                                <TableColumn fx:id="requestStatusColumn"
+                                             text="Status"
+                                             prefWidth="110"/>
+                                <TableColumn fx:id="requestDateColumn"
+                                             text="Data"
+                                             prefWidth="180"/>
+                            </columns>
+                        </TableView>
+
+                        <HBox spacing="10" alignment="CENTER">
+                            <Button fx:id="approveButton"
+                                    text="Acceptă"
+                                    onAction="#onApprove"/>
+                            <Button fx:id="rejectButton"
+                                    text="Respinge"
+                                    onAction="#onReject"/>
+                        </HBox>
+                    </VBox>
+                </items>
+            </SplitPane>
+        </VBox>
+    </center>
+</BorderPane>

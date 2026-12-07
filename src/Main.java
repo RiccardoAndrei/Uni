@@ -20,9 +20,10 @@ import validation.UserValidator;
 import validation.Validator;
 
 /**
- * Application entry point for Laboratory 6.
+ * Application entry point.
  */
-public class Main {
+
+public class    Main {
 
     private Main() {
     }

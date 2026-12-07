@@ -1,5 +1,6 @@
 package repository.factory;
 
+import domain.CererePrietenie;
 import domain.Friendship;
 import domain.Tuple;
 import domain.User;
@@ -11,6 +12,7 @@ import repository.InMemoryRepository;
 import repository.Repository;
 import repository.RepositoryType;
 
+import repository.db.CererePrietenieDbRepository;
 import repository.db.PrietenieDbRepository;
 import repository.db.UtilizatorDbRepository;
 
@@ -30,7 +32,7 @@ import java.util.Properties;
 import java.util.function.Function;
 
 /**
- * Creates repositories based on configuration properties.
+ * Creates repositories according to the configuration.
  */
 public class RepositoryFactory {
 
@@ -42,10 +44,10 @@ public class RepositoryFactory {
     private Repository<Tuple<Long, Long>, Friendship>
             friendshipRepository;
 
+    private CererePrietenieDbRepository requestRepository;
+
     /**
-     * Loads the repository configuration.
-     *
-     * @throws RepositoryException if configuration is invalid
+     * Loads the application configuration.
      */
     public RepositoryFactory() {
         Path path = Path.of(
@@ -54,31 +56,23 @@ public class RepositoryFactory {
 
         try (InputStream input = Files.newInputStream(path)) {
             properties.load(input);
-
         } catch (IOException e) {
             throw new RepositoryException(
-                    "Cannot read config.properties: " + path, e
+                    "Cannot read config.properties.", e
             );
         }
 
-        String rawType = required("repository.type");
+        String selectedType = required("repository.type");
 
         try {
             type = RepositoryType.valueOf(
-                    rawType.toUpperCase(Locale.ROOT)
+                    selectedType.toUpperCase(Locale.ROOT)
             );
-
         } catch (IllegalArgumentException e) {
             throw new RepositoryException(
-                    "Invalid repository.type: " + rawType, e
+                    "Invalid repository type: " + selectedType, e
             );
         }
-
-        required("users.file");
-        required("friendships.file");
-        required("db.url");
-        required("db.user");
-        required("db.password");
     }
 
     private String required(String key) {
@@ -94,7 +88,7 @@ public class RepositoryFactory {
     }
 
     /**
-     * Returns the configured repository type.
+     * Returns the selected repository type.
      *
      * @return repository type
      */
@@ -106,7 +100,6 @@ public class RepositoryFactory {
      * Returns the configured page size.
      *
      * @return positive page size
-     * @throws IllegalArgumentException if size is invalid
      */
     public int getPageSize() {
         String value = properties.getProperty(
@@ -118,24 +111,23 @@ public class RepositoryFactory {
 
             if (size <= 0) {
                 throw new IllegalArgumentException(
-                        "paging.page.size must be positive."
+                        "Page size must be positive."
                 );
             }
 
             return size;
-
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                    "paging.page.size must be an integer.", e
+                    "Invalid paging.page.size.", e
             );
         }
     }
 
     /**
-     * Creates the configured user repository.
+     * Creates the user repository.
      *
      * @param validator user validator
-     * @return user repository
+     * @return configured user repository
      */
     public Repository<Long, User> createUtilizatorRepository(
             Validator<User> validator) {
@@ -162,8 +154,7 @@ public class RepositoryFactory {
         creators.put(
                 RepositoryType.FILE,
                 v -> new UtilizatorFileRepository(
-                        Path.of(required("users.file")),
-                        v
+                        Path.of(required("users.file")), v
                 )
         );
 
@@ -183,10 +174,10 @@ public class RepositoryFactory {
     }
 
     /**
-     * Creates the configured friendship repository.
+     * Creates the friendship repository.
      *
      * @param validator friendship validator
-     * @return friendship repository
+     * @return configured friendship repository
      */
     public Repository<Tuple<Long, Long>, Friendship>
     createPrietenieRepository(
@@ -210,13 +201,10 @@ public class RepositoryFactory {
 
         Validator<Friendship> withExistingUsers =
                 validator.andThen(friendship -> {
-
                     if (userRepository
-                            .findOne(friendship.getUserId1())
-                            .isEmpty()
+                            .findOne(friendship.getUserId1()).isEmpty()
                             || userRepository
-                            .findOne(friendship.getUserId2())
-                            .isEmpty()) {
+                            .findOne(friendship.getUserId2()).isEmpty()) {
 
                         throw new ValidationException(
                                 "Friendship refers to a missing user."
@@ -237,8 +225,7 @@ public class RepositoryFactory {
         creators.put(
                 RepositoryType.FILE,
                 v -> new PrietenieFileRepository(
-                        Path.of(required("friendships.file")),
-                        v
+                        Path.of(required("friendships.file")), v
                 )
         );
 
@@ -263,22 +250,50 @@ public class RepositoryFactory {
     }
 
     private void rebuildFriendLists() {
-
         friendshipRepository.findAll().forEach(friendship -> {
-
             userRepository.findOne(friendship.getUserId1())
                     .ifPresent(user ->
-                            user.addFriend(
-                                    friendship.getUserId2()
-                            )
+                            user.addFriend(friendship.getUserId2())
                     );
 
             userRepository.findOne(friendship.getUserId2())
                     .ifPresent(user ->
-                            user.addFriend(
-                                    friendship.getUserId1()
-                            )
+                            user.addFriend(friendship.getUserId1())
                     );
         });
+    }
+
+    /**
+     * Creates the JDBC repository for friendship requests.
+     *
+     * @param validator request validator
+     * @return friendship request repository
+     */
+    public CererePrietenieDbRepository
+    createCererePrietenieRepository(
+            Validator<CererePrietenie> validator) {
+
+        if (validator == null) {
+            throw new IllegalArgumentException(
+                    "Validator must not be null."
+            );
+        }
+
+        if (type != RepositoryType.DATABASE) {
+            throw new IllegalStateException(
+                    "Friend requests require DATABASE mode."
+            );
+        }
+
+        if (requestRepository == null) {
+            requestRepository = new CererePrietenieDbRepository(
+                    validator,
+                    required("db.url"),
+                    required("db.user"),
+                    required("db.password")
+            );
+        }
+
+        return requestRepository;
     }
 }

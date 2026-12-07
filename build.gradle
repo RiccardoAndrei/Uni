@@ -1,0 +1,43 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+dependencies {
+    implementation 'org.postgresql:postgresql:42.7.7'
+}
+
+javafx {
+    version = '21.0.4'
+    modules = ['javafx.controls', 'javafx.fxml']
+}
+
+application {
+    mainModule = 'socialnetwork'
+    mainClass = 'gui.StartApplication'
+}
+
+// Adaptare la structura IntelliJ existenta:
+// clasele Java sunt direct in src, nu in src/main/java.
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src']
+            exclude 'Main.java', 'Lab4Demo.java'
+        }
+
+        resources {
+            srcDirs = ['src/main/resources']
+        }
+    }
+}

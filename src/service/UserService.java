@@ -15,19 +15,25 @@ import repository.db.PrietenieDbRepository;
 import util.paging.Page;
 import util.paging.Pageable;
 
+import util.observer.Observable;
+import util.observer.Observer;
+
 import validation.Validator;
 
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Provides application operations for users.
+ * Provides user operations and notifies observers about changes.
  */
-public class UserService {
+public class UserService implements Observable {
 
     private final Repository<Long, User> userRepository;
 
@@ -35,6 +41,9 @@ public class UserService {
             friendshipRepository;
 
     private final Validator<User> validator;
+
+    private final Set<Observer> observers =
+            new CopyOnWriteArraySet<>();
 
     /**
      * Creates the user service.
@@ -53,39 +62,54 @@ public class UserService {
         this.validator = validator;
     }
 
+    /** {@inheritDoc} */
+    @Override
+    public void addObserver(Observer observer) {
+        if (observer == null) {
+            throw new IllegalArgumentException(
+                    "Observer must not be null."
+            );
+        }
+
+        observers.add(observer);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void removeObserver(Observer observer) {
+        observers.remove(observer);
+    }
+
+    private void notifyObservers() {
+        observers.forEach(Observer::update);
+    }
+
     /**
-     * Adds a user using the original profile fields.
+     * Adds a user with the original fields.
      *
-     * @param id user identifier
+     * @param id user ID
      * @param firstName first name
      * @param lastName last name
      * @return saved user
      */
     public User addUser(
-            Long id,
-            String firstName,
-            String lastName) {
+            Long id, String firstName, String lastName) {
 
         return addUser(
-                id,
-                firstName,
-                lastName,
-                "",
-                "",
-                null
+                id, firstName, lastName, "", "", null
         );
     }
 
     /**
-     * Adds a user with extended profile information.
+     * Adds a user and notifies observers.
      *
-     * @param id ID or null for database-generated IDs
+     * @param id user ID or null for database-generated IDs
      * @param firstName first name
      * @param lastName last name
      * @param city city
-     * @param email email
-     * @param birthDate birth date
-     * @return saved user including its ID
+     * @param email email address
+     * @param birthDate date of birth
+     * @return saved user
      */
     public User addUser(
             Long id,
@@ -96,50 +120,90 @@ public class UserService {
             LocalDate birthDate) {
 
         User user = new User(
-                id,
-                firstName,
-                lastName,
-                city,
-                email,
-                birthDate
+                id, firstName, lastName,
+                city, email, birthDate
         );
 
         validator.validate(user);
         userRepository.save(user);
 
+        notifyObservers();
         return user;
+    }
+
+    /**
+     * Updates an existing user's profile.
+     *
+     * @param id user ID
+     * @param firstName first name
+     * @param lastName last name
+     * @param city city
+     * @param email email address
+     * @param birthDate date of birth
+     */
+    public void updateUser(
+            Long id,
+            String firstName,
+            String lastName,
+            String city,
+            String email,
+            LocalDate birthDate) {
+
+        if (id == null) {
+            throw new IllegalArgumentException(
+                    "User ID must not be null."
+            );
+        }
+
+        User previous = userRepository.findOne(id)
+                .orElseThrow(() ->
+                        new ServiceException("User does not exist.")
+                );
+
+        User updated = new User(
+                id, firstName, lastName,
+                city, email, birthDate
+        );
+
+        previous.getFriends().forEach(updated::addFriend);
+
+        validator.validate(updated);
+
+        if (userRepository.update(updated) != null) {
+            throw new ServiceException(
+                    "User no longer exists."
+            );
+        }
+
+        notifyObservers();
     }
 
     /**
      * Removes a user and their friendships.
      *
-     * @param id user identifier
-     * @throws ServiceException if user does not exist
+     * @param id user ID
      */
     public void removeUser(Long id) {
 
         if (id == null) {
-            throw new ServiceException(
-                    "User does not exist."
+            throw new IllegalArgumentException(
+                    "User ID must not be null."
             );
         }
 
         userRepository.findOne(id)
                 .orElseThrow(() ->
-                        new ServiceException(
-                                "User does not exist."
-                        )
+                        new ServiceException("User does not exist.")
                 );
 
-        List<Friendship> friendshipsToDelete =
+        List<Friendship> toDelete =
                 friendshipRepository.findAll().stream()
                         .filter(friendship ->
                                 friendship.getUserId1().equals(id)
                                         || friendship.getUserId2().equals(id))
                         .collect(Collectors.toList());
 
-        friendshipsToDelete.forEach(friendship -> {
-
+        toDelete.forEach(friendship -> {
             Long otherId =
                     friendship.getUserId1().equals(id)
                             ? friendship.getUserId2()
@@ -148,18 +212,27 @@ public class UserService {
             friendshipRepository.delete(friendship.getId());
 
             userRepository.findOne(otherId)
-                    .ifPresent(user ->
-                            user.removeFriend(id)
-                    );
+                    .ifPresent(user -> user.removeFriend(id));
         });
 
         userRepository.delete(id);
+        notifyObservers();
+    }
+
+    /**
+     * Finds a user by ID.
+     *
+     * @param id user ID
+     * @return user if present
+     */
+    public Optional<User> findUser(Long id) {
+        return userRepository.findOne(id);
     }
 
     /**
      * Returns all users.
      *
-     * @return user list
+     * @return all users
      */
     public List<User> getAllUsers() {
         return userRepository.findAll();
@@ -168,12 +241,10 @@ public class UserService {
     /**
      * Finds users matching a predicate.
      *
-     * @param criterion search predicate
+     * @param criterion search criterion
      * @return matching users sorted by name
      */
-    public List<User> findUsers(
-            Predicate<User> criterion) {
-
+    public List<User> findUsers(Predicate<User> criterion) {
         return userRepository.findAll(criterion).stream()
                 .sorted(
                         Comparator.comparing(User::getLastName)
@@ -188,31 +259,20 @@ public class UserService {
      * @return users without friends
      */
     public List<User> getUsersWithoutFriends() {
-        return findUsers(
-                CriteriiUtilizator::faraPrieteni
-        );
+        return findUsers(CriteriiUtilizator::faraPrieteni);
     }
 
     /**
      * Returns the friends of a user.
      *
-     * @param id user identifier
-     * @return sorted friend list
-     * @throws ServiceException if user does not exist
+     * @param id user ID
+     * @return friends sorted by name
      */
     public List<User> getFriendsOfUser(Long id) {
 
-        if (id == null) {
-            throw new ServiceException(
-                    "User does not exist."
-            );
-        }
-
         User user = userRepository.findOne(id)
                 .orElseThrow(() ->
-                        new ServiceException(
-                                "User does not exist."
-                        )
+                        new ServiceException("User does not exist.")
                 );
 
         return user.getFriends().stream()
@@ -228,24 +288,22 @@ public class UserService {
     }
 
     /**
-     * Retrieves one page of users from the database.
+     * Returns a page of users from PostgreSQL.
      *
      * @param pageable page request
-     * @return page of users
-     * @throws IllegalArgumentException if pageable is null
-     * @throws IllegalStateException if database mode is unavailable
+     * @return paginated users
      */
     public Page<User> getUsersOnPage(Pageable pageable) {
 
         if (pageable == null) {
             throw new IllegalArgumentException(
-                    "Pageable must not be null."
+                    "Pageable cannot be null."
             );
         }
 
         if (!(userRepository instanceof PagingRepository)) {
             throw new IllegalStateException(
-                    "Pagination is available only for DATABASE."
+                    "Pagination requires DATABASE mode."
             );
         }
 
@@ -257,39 +315,29 @@ public class UserService {
     }
 
     /**
-     * Retrieves a page of friends of one user.
+     * Returns a page of friends of a user.
      *
-     * @param userId user identifier
+     * @param userId user ID
      * @param pageable page request
-     * @return page of friends
-     * @throws IllegalArgumentException if an argument is null
-     * @throws IllegalStateException if database mode is unavailable
+     * @return paginated friends
      */
     public Page<User> getFriendsOnPage(
-            Long userId,
-            Pageable pageable) {
+            Long userId, Pageable pageable) {
 
         if (userId == null || pageable == null) {
             throw new IllegalArgumentException(
-                    "User ID and Pageable must not be null."
+                    "User ID and Pageable cannot be null."
             );
         }
 
         if (!(friendshipRepository
                 instanceof PrietenieDbRepository)) {
-
             throw new IllegalStateException(
-                    "Friend pagination is available only for DATABASE."
+                    "Friend pagination requires DATABASE mode."
             );
         }
 
-        PrietenieDbRepository dbRepository =
-                (PrietenieDbRepository) friendshipRepository;
-
-        return dbRepository.findFriendsOnPage(
-                userId,
-                pageable
-        );
+        return ((PrietenieDbRepository) friendshipRepository)
+                .findFriendsOnPage(userId, pageable);
     }
 }
-
