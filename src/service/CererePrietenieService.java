@@ -209,10 +209,21 @@ public class CererePrietenieService implements Observable {
                 ? StatusCerere.APPROVED
                 : StatusCerere.REJECTED;
 
+        // The repository executes this action inside the same JDBC
+        // transaction as the PENDING -> APPROVED status change.
+        Runnable createFriendship = approved
+                ? () -> friendshipRepository.save(new Friendship(
+                request.getFromId(),
+                request.getToId(),
+                LocalDateTime.now()
+        ))
+                : null;
+
         boolean changed = requestRepository.resolvePending(
                 requestId,
                 respondingUserId,
-                newStatus
+                newStatus,
+                createFriendship
         );
 
         if (!changed) {
@@ -221,6 +232,8 @@ public class CererePrietenieService implements Observable {
             );
         }
 
+        // Update the loaded entity only after a successful commit.
+        request.setStatus(newStatus);
         notifyObservers();
     }
 }

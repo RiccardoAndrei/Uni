@@ -1,3 +1,4 @@
+
 package repository.db;
 
 import domain.Friendship;
@@ -147,7 +148,9 @@ public class PrietenieDbRepository
     }
 
     /**
-     * Saves a new friendship.
+     * Saves a new friendship. When called from request approval, the
+     * friendship uses that request's transaction connection, so both
+     * changes are committed or rolled back together.
      *
      * @param entity friendship to save
      * @throws IllegalArgumentException if entity is null
@@ -164,29 +167,51 @@ public class PrietenieDbRepository
 
         validator.validate(entity);
 
+        Connection transactionConnection =
+                CererePrietenieDbRepository.currentTransactionConnection();
+
+        if (transactionConnection != null) {
+            // Do not close this connection: the request repository
+            // owns the surrounding transaction and its commit/rollback.
+            try {
+                insertFriendship(transactionConnection, entity);
+            } catch (SQLException e) {
+                throw sqlError("Cannot save friendship", e);
+            }
+            return;
+        }
+
+        try (Connection connection = connect()) {
+            insertFriendship(connection, entity);
+        } catch (SQLException e) {
+            throw sqlError("Cannot save friendship", e);
+        }
+    }
+
+    /**
+     * Performs the insert on the supplied connection without closing it.
+     *
+     * @param connection active connection
+     * @param entity friendship to persist
+     * @throws SQLException if insertion fails
+     */
+    private void insertFriendship(
+            Connection connection,
+            Friendship entity) throws SQLException {
+
         String sql =
                 "INSERT INTO friendships "
-                        + "(id1, id2, friends_from) "
-                        + "VALUES (?, ?, ?)";
+                        + "(id1, id2, friends_from) VALUES (?, ?, ?)";
 
-        try (Connection connection = connect();
-             PreparedStatement ps =
+        try (PreparedStatement ps =
                      connection.prepareStatement(sql)) {
 
             ps.setLong(1, entity.getUserId1());
             ps.setLong(2, entity.getUserId2());
-
-            ps.setTimestamp(
-                    3,
-                    Timestamp.valueOf(
-                            entity.getFriendshipDate()
-                    )
-            );
-
+            ps.setTimestamp(3, Timestamp.valueOf(
+                    entity.getFriendshipDate()
+            ));
             ps.executeUpdate();
-
-        } catch (SQLException e) {
-            throw sqlError("Cannot save friendship", e);
         }
     }
 
@@ -443,3 +468,4 @@ public class PrietenieDbRepository
         }
     }
 }
+

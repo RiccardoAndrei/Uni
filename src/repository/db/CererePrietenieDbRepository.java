@@ -29,6 +29,23 @@ public class CererePrietenieDbRepository
     private final String password;
 
     /**
+     * Connection shared with PrietenieDbRepository.save() for the
+     * duration of an approved-request callback on the current thread.
+     */
+    private static final ThreadLocal<Connection> ACTIVE_TRANSACTION =
+            new ThreadLocal<>();
+
+    /**
+     * Returns the active JDBC transaction connection, if any.
+     * Package-private: only JDBC repositories should use it.
+     *
+     * @return active connection or null
+     */
+    static Connection currentTransactionConnection() {
+        return ACTIVE_TRANSACTION.get();
+    }
+
+    /**
      * Creates the JDBC repository.
      *
      * @param validator request validator
@@ -366,45 +383,58 @@ public class CererePrietenieDbRepository
     }
 
     /**
-     * Resolves a pending request in one database transaction.
-     * If approved, creates the friendship in the same transaction.
+     * Atomically changes a pending request's status and, on approval,
+     * invokes creation of a friendship on the same JDBC connection.
+     * The supplied callback must call PrietenieDbRepository.save()
+     * (the application passes this via the service).
      *
-     * @param requestId request ID
-     * @param recipientId user responding to the request
-     * @param newStatus approved or rejected
-     * @return true if the pending request was resolved
+     * @param requestId request to resolve
+     * @param recipientId recipient answering the request
+     * @param newStatus APPROVED or REJECTED
+     * @param onApproved friendship save action, required for APPROVED;
+     *                   null for REJECTED
+     * @return true on successful commit; false if request was not pending
      */
     public boolean resolvePending(
             Long requestId,
             Long recipientId,
-            StatusCerere newStatus) {
+            StatusCerere newStatus,
+            Runnable onApproved) {
 
         checkId(requestId);
         checkId(recipientId);
 
         if (newStatus != StatusCerere.APPROVED
                 && newStatus != StatusCerere.REJECTED) {
-
             throw new IllegalArgumentException(
                     "Status must be APPROVED or REJECTED."
             );
         }
 
-        String updateSql =
-                "UPDATE friend_requests "
-                        + "SET status = ? "
-                        + "WHERE id = ? AND to_id = ? AND status = 'PENDING' "
-                        + "RETURNING from_id, to_id";
+        if (newStatus == StatusCerere.APPROVED
+                && onApproved == null) {
+            throw new IllegalArgumentException(
+                    "Approval must provide a friendship save action."
+            );
+        }
+
+        if (ACTIVE_TRANSACTION.get() != null) {
+            throw new IllegalStateException(
+                    "Nested request transactions are not supported."
+            );
+        }
+
+        String sql =
+                "UPDATE friend_requests SET status = ? "
+                        + "WHERE id = ? AND to_id = ? "
+                        + "AND status = 'PENDING' RETURNING id";
 
         try (Connection connection = connect()) {
             connection.setAutoCommit(false);
 
             try {
-                long fromId;
-                long toId;
-
                 try (PreparedStatement ps =
-                             connection.prepareStatement(updateSql)) {
+                             connection.prepareStatement(sql)) {
 
                     ps.setString(1, newStatus.name());
                     ps.setLong(2, requestId);
@@ -415,32 +445,15 @@ public class CererePrietenieDbRepository
                             connection.rollback();
                             return false;
                         }
-
-                        fromId = rs.getLong("from_id");
-                        toId = rs.getLong("to_id");
                     }
                 }
 
                 if (newStatus == StatusCerere.APPROVED) {
-                    String friendshipSql =
-                            "INSERT INTO friendships "
-                                    + "(id1, id2, friends_from) "
-                                    + "VALUES (?, ?, ?)";
-
-                    try (PreparedStatement ps =
-                                 connection.prepareStatement(
-                                         friendshipSql)) {
-
-                        ps.setLong(1, Math.min(fromId, toId));
-                        ps.setLong(2, Math.max(fromId, toId));
-                        ps.setTimestamp(
-                                3,
-                                Timestamp.valueOf(
-                                        java.time.LocalDateTime.now()
-                                )
-                        );
-
-                        ps.executeUpdate();
+                    ACTIVE_TRANSACTION.set(connection);
+                    try {
+                        onApproved.run();
+                    } finally {
+                        ACTIVE_TRANSACTION.remove();
                     }
                 }
 
@@ -448,17 +461,29 @@ public class CererePrietenieDbRepository
                 return true;
 
             } catch (SQLException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-
+                rollback(connection, e);
                 throw sqlError("Cannot resolve request", e);
+            } catch (RuntimeException e) {
+                rollback(connection, e);
+                throw e;
             }
 
         } catch (SQLException e) {
             throw sqlError("Cannot open request transaction", e);
+        }
+    }
+
+    /**
+     * Rolls back a failed transaction, preserving the original failure.
+     *
+     * @param connection transactional connection
+     * @param original original failure
+     */
+    private void rollback(Connection connection, Exception original) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackError) {
+            original.addSuppressed(rollbackError);
         }
     }
 }
