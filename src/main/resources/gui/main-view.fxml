@@ -11,8 +11,9 @@
 
     <top>
         <VBox spacing="6" styleClass="header">
-            <Label text="Rețea de socializare"
+            <Label text="Rețea de socializare – Lab 8"
                    styleClass="header-title"/>
+
             <Label fx:id="currentUserLabel"
                    text="Selectează un utilizator din tabel."/>
         </VBox>
@@ -25,11 +26,10 @@
                         bottom="14" left="18"/>
             </padding>
 
-            <Label text="Utilizatori" styleClass="section-title"/>
+            <Label text="Utilizatori"
+                   styleClass="section-title"/>
 
-            <TableView fx:id="userTable"
-                       prefHeight="245"
-                       VBox.vgrow="ALWAYS">
+            <TableView fx:id="userTable">
                 <columns>
                     <TableColumn fx:id="userIdColumn"
                                  text="ID" prefWidth="65"/>
@@ -42,30 +42,39 @@
                     <TableColumn fx:id="emailColumn"
                                  text="Email" prefWidth="260"/>
                     <TableColumn fx:id="birthDateColumn"
-                                 text="Data nașterii" prefWidth="150"/>
+                                 text="Data nașterii"
+                                 prefWidth="150"/>
                 </columns>
             </TableView>
 
             <HBox spacing="10" alignment="CENTER_LEFT">
                 <Button text="Adaugă"
                         onAction="#onAddUser"/>
+
                 <Button fx:id="editUserButton"
                         text="Modifică"
                         onAction="#onEditUser"/>
+
                 <Button fx:id="deleteUserButton"
                         text="Șterge"
                         onAction="#onDeleteUser"/>
+
                 <Button fx:id="sendRequestButton"
                         text="Trimite cerere de prietenie"
                         onAction="#onSendRequest"/>
+
+                <Button text="Rapoarte"
+                        onAction="#onOpenReports"/>
 
                 <Region HBox.hgrow="ALWAYS"/>
 
                 <Button fx:id="previousUsersButton"
                         text="Anterior"
                         onAction="#onPreviousUsers"/>
+
                 <Label fx:id="usersPageLabel"
                        text="Pagina 1 din 1"/>
+
                 <Button fx:id="nextUsersButton"
                         text="Următor"
                         onAction="#onNextUsers"/>
@@ -84,11 +93,16 @@
                                    VBox.vgrow="ALWAYS">
                             <columns>
                                 <TableColumn fx:id="friendIdColumn"
-                                             text="ID" prefWidth="70"/>
+                                             text="ID"
+                                             prefWidth="70"/>
+
                                 <TableColumn fx:id="friendFirstNameColumn"
-                                             text="Prenume" prefWidth="150"/>
+                                             text="Prenume"
+                                             prefWidth="150"/>
+
                                 <TableColumn fx:id="friendLastNameColumn"
-                                             text="Nume" prefWidth="150"/>
+                                             text="Nume"
+                                             prefWidth="150"/>
                             </columns>
                         </TableView>
 
@@ -96,8 +110,10 @@
                             <Button fx:id="previousFriendsButton"
                                     text="Anterior"
                                     onAction="#onPreviousFriends"/>
+
                             <Label fx:id="friendsPageLabel"
                                    text="Pagina 0 din 0"/>
+
                             <Button fx:id="nextFriendsButton"
                                     text="Următor"
                                     onAction="#onNextFriends"/>
@@ -114,12 +130,15 @@
                                 <TableColumn fx:id="requestIdColumn"
                                              text="ID cerere"
                                              prefWidth="75"/>
+
                                 <TableColumn fx:id="requestFromColumn"
                                              text="De la ID"
                                              prefWidth="75"/>
+
                                 <TableColumn fx:id="requestStatusColumn"
                                              text="Status"
                                              prefWidth="110"/>
+
                                 <TableColumn fx:id="requestDateColumn"
                                              text="Data"
                                              prefWidth="180"/>
@@ -130,6 +149,7 @@
                             <Button fx:id="approveButton"
                                     text="Acceptă"
                                     onAction="#onApprove"/>
+
                             <Button fx:id="rejectButton"
                                     text="Respinge"
                                     onAction="#onReject"/>

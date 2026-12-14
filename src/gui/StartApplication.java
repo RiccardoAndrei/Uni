@@ -25,6 +25,7 @@ import repository.db.CererePrietenieDbRepository;
 import repository.factory.RepositoryFactory;
 
 import service.CererePrietenieService;
+import service.RaportService;
 import service.UserService;
 
 import validation.FriendshipValidator;
@@ -52,7 +53,7 @@ public class StartApplication extends Application {
 
             if (factory.getType() != RepositoryType.DATABASE) {
                 throw new IllegalStateException(
-                        "Lab 7 GUI requires repository.type=DATABASE."
+                        "Lab 8 GUI requires repository.type=DATABASE."
                 );
             }
 
@@ -134,6 +135,12 @@ public class StartApplication extends Application {
                             friendshipRepository
                     );
 
+            RaportService raportService = new RaportService(
+                    userRepository,
+                    friendshipRepository,
+                    requestRepository
+            );
+
             FXMLLoader loader = new FXMLLoader(
                     StartApplication.class.getResource(
                             "/gui/main-view.fxml"
@@ -150,7 +157,7 @@ public class StartApplication extends Application {
 
             scene.getStylesheets().add(css);
 
-            stage.setTitle("Rețea de socializare");
+            stage.setTitle("Rețea de socializare – Lab 8");
             stage.setScene(scene);
             stage.setMinWidth(950);
             stage.setMinHeight(650);
@@ -164,6 +171,8 @@ public class StartApplication extends Application {
                     factory.getPageSize(),
                     stage
             );
+
+            controller.setRaportService(raportService);
 
             stage.setOnCloseRequest(event ->
                     controller.dispose()
