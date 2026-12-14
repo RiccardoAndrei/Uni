@@ -1,44 +1,88 @@
+
 plugins {
     id 'application'
     id 'org.openjfx.javafxplugin' version '0.1.0'
 }
 
+group = 'map'
+version = '1.0'
+
 repositories {
     mavenCentral()
 }
 
+// Java 21
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
+
+    modularity.inferModulePath = true
 }
 
+// PostgreSQL, JUnit 5 and Mockito
 dependencies {
     implementation 'org.postgresql:postgresql:42.7.7'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    testImplementation 'org.mockito:mockito-core:5.18.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// JavaFX configuration
 javafx {
     version = '21.0.4'
     modules = ['javafx.controls', 'javafx.fxml']
 }
 
+// Application entry point
 application {
     mainModule = 'socialnetwork'
     mainClass = 'gui.StartApplication'
 }
 
-// Adaptare la structura IntelliJ existenta:
-// clasele Java sunt direct in src, nu in src/main/java.
+// Project structure
 sourceSets {
     main {
         java {
             srcDirs = ['src']
-            exclude 'Main.java', 'Lab4Demo.java'
+
+            // Exclude old console entry points
+            exclude 'Main.java'
+            exclude 'Lab4Demo.java'
+
+            // Tests must not be compiled as main sources
+            exclude 'test/**'
         }
 
         resources {
             srcDirs = ['src/main/resources']
         }
+    }
+
+    test {
+        java {
+            srcDirs = ['src/test/java']
+        }
+
+        resources {
+            srcDirs = ['src/test/resources']
+        }
+    }
+}
+
+// UTF-8 encoding
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+// JUnit 5 tests
+tasks.named('test', Test) {
+    useJUnitPlatform()
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
     }
 }
 
